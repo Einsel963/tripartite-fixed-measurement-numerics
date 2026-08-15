@@ -1,0 +1,10 @@
+[project]
+name = "tripartite-fixed-measurement-numerics"
+version = "0.0.0"
+description = "Development scaffold for numerical checks accompanying Fixed-Measurement Quantum Realizability in the Tripartite Bell Scenario"
+readme = "README.md"
+dependencies = []
+
+# Author, license, Python-version, scientific dependencies, build backend, and
+# packaging-tool metadata remain pending author and numerical-code review.
+

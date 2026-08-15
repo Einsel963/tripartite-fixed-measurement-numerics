@@ -1,0 +1,78 @@
+# Python caches and test/tool caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Packaging and build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE and operating-system files
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+
+# Solver scratch space
+solver_tmp/
+.solver-cache/
+*.solver-tmp
+*.sdpa.tmp
+
+# Unreviewed local runs and scratch outputs
+local_runs/
+runs/local/
+results/local/
+results/tmp/
+scratch/
+
+# Large intermediate numerical formats; curated release files may be force-added after review
+*.npy
+*.npz
+*.mat
+*.h5
+*.hdf5
+*.parquet
+*.feather
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.nav
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+
