@@ -1,10 +1,23 @@
 [project]
 name = "tripartite-fixed-measurement-numerics"
-version = "0.0.0"
-description = "Development scaffold for numerical checks accompanying Fixed-Measurement Quantum Realizability in the Tripartite Bell Scenario"
+version = "0.1.0"
+description = "Reproducible numerical checks for fixed-measurement tripartite Bell realizability"
 readme = "README.md"
-dependencies = []
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "clarabel==0.11.1",
+  "cvxpy==1.7.1",
+  "numpy==2.1.2",
+  "scipy==1.14.1",
+  "scs==3.2.8",
+]
 
-# Author, license, Python-version, scientific dependencies, build backend, and
-# packaging-tool metadata remain pending author and numerical-code review.
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Author, license, and citation metadata remain pending author approval.
 

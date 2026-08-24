@@ -7,5 +7,8 @@ Every future formal run should be controlled by a fixed, reviewable configuratio
 - the software environment;
 - the run manifest and output files.
 
-The example file defines structure only. Its `null` values must not be treated as numerical defaults, and historical settings must not be copied into a formal configuration until they have been reviewed.
+`numerics_config.json` is the reviewed configuration imported with the first
+source batch. It fixes the master seed, solver options, tolerances, measurement
+settings, and pilot/production sample counts. `config.example.yaml` remains a
+non-executable structural example; its `null` values are not defaults.
 

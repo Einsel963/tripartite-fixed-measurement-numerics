@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "master_seed": 20260713,
+  "angle_cutoff_rad": 0.2,
+  "boundary_margin_delta": 0.02,
+  "tiny_quadratic_negative_tolerance": 1e-12,
+  "tolerances": {
+    "transform_abs": 2e-11,
+    "analytic_psd": 5e-12,
+    "analytic_trace": 5e-12,
+    "analytic_hermiticity": 2e-12,
+    "analytic_correlation": 2e-11,
+    "radial_abs": 2e-6,
+    "radial_rel": 2e-6,
+    "solver_psd": 2e-7,
+    "solver_trace": 2e-7,
+    "solver_hermiticity": 2e-7,
+    "solver_correlation": 2e-7,
+    "secondary_solver_radial_abs": 5e-5,
+    "quantum_support_abs": 2e-11,
+    "product_support_gap": 2e-8,
+    "reduction_abs": 5e-10,
+    "decomposition_weight": 2e-10
+  },
+  "solvers": {
+    "primary": {
+      "name": "CLARABEL",
+      "max_iter": 500,
+      "tol_gap_abs": 1e-9,
+      "tol_gap_rel": 1e-9,
+      "tol_feas": 1e-9
+    },
+    "secondary": {
+      "name": "SCS",
+      "eps_abs": 1e-8,
+      "eps_rel": 1e-8,
+      "max_iters": 100000,
+      "normalize": true
+    }
+  },
+  "optimization_parameters": {
+    "fsp_formula_grid": 4096,
+    "fsp_formula_xatol": 1e-13,
+    "fsp_formula_maxiter": 200,
+    "bsp_refinement_xatol": 1e-12,
+    "bsp_refinement_maxiter": 500,
+    "fsp_ftol": 1e-13,
+    "fsp_gtol": 1e-10,
+    "fsp_maxiter": 2000,
+    "fsp_maxls": 40
+  },
+  "conditioning_parameters": {
+    "endpoint_distance_max": 0.1,
+    "endpoint_distance_min": 1e-10,
+    "roundtrip_bound_factor": 64.0
+  },
+  "pilot": {
+    "radial_directions_per_setting": 3,
+    "secondary_solver_cases": 4,
+    "ginibre_states": 4,
+    "haar_states": 4,
+    "support_random_functionals": 6,
+    "bsp_constructions": 6,
+    "fsp_pure_states": 6,
+    "fsp_mixtures": 3,
+    "rank_one_cases": 8,
+    "rank_one_canonical_cases": 2,
+    "one_degenerate_directions_per_configuration": 1,
+    "two_degenerate_directions_per_configuration": 1,
+    "three_degenerate_directions_per_configuration": 1,
+    "conditioning_cases": 8,
+    "bsp_phase_grid": 128,
+    "fsp_multistarts": 16
+  },
+  "production": {
+    "radial_directions_per_setting": 60,
+    "secondary_solver_cases": 24,
+    "ginibre_states": 64,
+    "haar_states": 64,
+    "support_random_functionals": 48,
+    "bsp_constructions": 64,
+    "fsp_pure_states": 64,
+    "fsp_mixtures": 32,
+    "rank_one_cases": 96,
+    "rank_one_canonical_cases": 16,
+    "one_degenerate_directions_per_configuration": 8,
+    "two_degenerate_directions_per_configuration": 3,
+    "three_degenerate_directions_per_configuration": 1,
+    "conditioning_cases": 20,
+    "bsp_phase_grid": 512,
+    "fsp_multistarts": 48
+  },
+  "measurement_settings": [
+    {
+      "name": "orthogonal",
+      "angles": [1.5707963267948966, 1.5707963267948966, 1.5707963267948966]
+    },
+    {
+      "name": "two_orthogonal_one_pi_over_3",
+      "angles": [1.5707963267948966, 1.5707963267948966, 1.0471975511965976]
+    },
+    {
+      "name": "mixed_pi_over_3",
+      "angles": [1.5707963267948966, 1.0471975511965976, 2.0943951023931953]
+    },
+    {
+      "name": "random_nondegenerate",
+      "angles": null
+    }
+  ]
+}

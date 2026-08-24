@@ -2,12 +2,13 @@
 
 | Manuscript item | Planned repository component | Expected output | Review status |
 | --- | --- | --- | --- |
-| Fig. 2 | Pending | Figure and plotting data | Not reviewed |
-| Radial boundary checks | Pending | Validation summary | Not reviewed |
-| Constructive realizations | Pending | Residual summary | Not reviewed |
-| Support functions | Pending | Comparison summary | Not reviewed |
-| Rank-one reduction | Pending | Validation summary | Not reviewed |
-| Degenerate measurements | Pending | Validation summary | Not reviewed |
+| Fig. 2 | Plotting pipeline pending migration | Figure and plotting data | Not imported |
+| Radial boundary checks | `numerics_optim.solve_radial_sdp_crosscheck` and `verify_numerics.py` | Validation summary | Source imported; repository-native production run pending |
+| Constructive realizations | `numerics_core.py` and `verify_numerics.py` | Residual summary | Source imported; repository-native production run pending |
+| Support functions | `numerics_core.py`, `numerics_optim.py`, and `verify_numerics.py` | Comparison summary | Source imported; repository-native production run pending |
+| Rank-one reduction | `numerics_core.py` and `verify_numerics.py` | Validation summary | Source imported; repository-native production run pending |
+| Degenerate measurements | `numerics_core.py` and `verify_numerics.py` | Validation summary | Source imported; repository-native production run pending |
 
-Component names will be assigned only after the corresponding implementation has been reviewed.
+No manuscript number should cite this repository until a sealed production run
+from a clean repository commit has passed comparison and author review.
 

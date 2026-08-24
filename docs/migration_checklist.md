@@ -1,5 +1,9 @@
 # Numerical-file migration checklist
 
+The completed decision record for the first reviewed source batch is in
+`docs/migration_inventory.md`. The template below remains the required review
+form for later files and figure/data batches.
+
 Apply this checklist independently to every file proposed for migration. Record the decision and reviewer rather than assuming that files in the same historical directory share the same status.
 
 ## Candidate file

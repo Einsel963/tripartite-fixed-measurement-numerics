@@ -51,6 +51,7 @@ local_runs/
 runs/local/
 results/local/
 results/tmp/
+results/numerical_runs/
 scratch/
 
 # Large intermediate numerical formats; curated release files may be force-added after review
