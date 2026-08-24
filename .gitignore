@@ -46,7 +46,7 @@ solver_tmp/
 *.solver-tmp
 *.sdpa.tmp
 
-# Unreviewed local runs and scratch outputs
+# Local runs and scratch outputs
 local_runs/
 runs/local/
 results/local/

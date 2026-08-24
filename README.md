@@ -1,72 +1,46 @@
 # Tripartite Fixed-Measurement Numerics
 
-This repository is intended to host the numerical and reproducibility materials associated with the manuscript *Fixed-Measurement Quantum Realizability in the Tripartite Bell Scenario*.
+Numerical checks accompanying *Fixed-Measurement Quantum Realizability in the
+Tripartite Bell Scenario*.
 
-## Status
+## Quick start
 
-The first reviewed source batch is now included. It contains the analytic and
-constructive numerical core, independent optimization checks, immutable run
-I/O, the orchestration driver, the run comparator, and the fixed pilot and
-production configuration.
-
-Historical production outputs have not yet been imported. They were generated
-before this standalone repository existed and their manifests contain local
-workstation paths. A fresh repository-native production run is required before
-formal result artifacts are promoted here.
-
-## Included checks
-
-The imported workflow checks:
-
-* radial quantum-boundary checks;
-* explicit-state reconstruction checks;
-* quantum, biseparable, and fully separable support-function checks;
-* rank-one reduction checks;
-* measurement-degenerate reductions;
-* near-degenerate numerical conditioning tests.
-
-The separate Fig. 2 plotting pipeline remains under migration review.
-
-## Environment
-
-The reviewed numerical environment uses Python 3.11 with the exact package
-versions declared in `pyproject.toml`. Create an isolated environment and
-install the project with:
+Python 3.11 is required. The numerical package versions are fixed in
+`pyproject.toml`.
 
 ```bash
 python -m venv .venv
 python -m pip install -e .
-```
-
-## Verification
-
-Run the focused tests and script self-tests:
-
-```bash
 python -m unittest discover -s tests -v
-python scripts/compare_numerical_runs.py --self-test
-```
-
-Run a pilot before any production calculation:
-
-```bash
 python scripts/verify_numerics.py --mode pilot
 ```
 
-Every run is written once under `results/numerical_runs/<run-id>`. A validated
-production run is promoted only with an explicit `--promote` flag; promoted
-CSV, JSON, and TeX summaries go to `data/summaries/` and existing files are not
-overwritten.
+Use `--mode production` for the full sample counts. Adding `--promote` copies
+the outputs of a successful production run to `data/summaries/`.
 
-## Reproducibility policy
+## Checks
 
-The mathematical conclusions of the manuscript are established analytically.
-These computations are finite-precision consistency checks, not replacements
-for analytical proofs. Solver statuses, independent primal residuals,
-tolerances, seeds, environment metadata, source hashes, and output hashes are
-recorded in each run manifest.
+- radial quantum-boundary SDPs with CLARABEL and SCS;
+- explicit-state reconstruction and density-matrix residuals;
+- quantum, biseparable, and fully separable support functions;
+- random pure and mixed three-qubit states;
+- rank-one and measurement-degenerate reductions;
+- near-degenerate conditioning.
 
-## Availability
+Each run is stored in `results/numerical_runs/<run-id>` and contains CSV result
+tables, `numerical_summary.json`, `numerical_results.tex`, the seed streams,
+and basic runtime information.
 
-This repository is currently maintained as a private development repository. Its license, citation metadata, public release, and archival identifier will be determined after author review.
+## Conventions
+
+Physical operators use the order `A tensor B tensor C`. Correlation tensors
+have axes `(x,y,z)`. Flattened eight-component vectors use Alice-fast order
+`(111),(211),(121),(221),(112),(212),(122),(222)`.
+
+The master seed, measurement settings, sample counts, solver options, and
+acceptance tolerances are in `configs/numerics_config.json`. See
+`docs/numerical_protocol.md` for the numerical procedure.
+
+The calculations are finite-precision consistency checks of the analytical
+results; they are not substitutes for the proofs in the manuscript.
 

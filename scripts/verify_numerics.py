@@ -1,15 +1,4 @@
-"""Run reproducible numerical cross-checks for the current manuscript.
-
-The driver is intentionally an orchestration layer.  Analytic transformations
-and constructive states live in :mod:`numerics_core`; independent SDP and
-product-state optimizers live in :mod:`numerics_optim`; immutable run
-directories and promotion live in :mod:`numerics_io`.
-
-Every invocation creates ``results/numerical_runs/<run-id>`` before tests begin.
-An exception therefore still leaves start and final manifests.  Canonical
-artifacts under ``data/summaries/`` are updated only by an explicitly
-requested, fully validated production run.
-"""
+"""Run the fixed-measurement numerical checks."""
 
 from __future__ import annotations
 
@@ -157,8 +146,6 @@ def _require_exact_keys(mapping: Mapping[str, Any], expected: set[str], name: st
 
 
 def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
-    """Load and strictly validate the checked-in numerical configuration."""
-
     with path.open("r", encoding="utf-8-sig") as handle:
         config = json.load(
             handle,
@@ -361,8 +348,6 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
 
 
 class SeedRegistry:
-    """Fixed named PCG64 substreams derived from one master SeedSequence."""
-
     def __init__(self, master_seed: int):
         self.master_seed = int(master_seed)
         root = np.random.SeedSequence(self.master_seed)
@@ -386,7 +371,7 @@ class SeedRegistry:
             raise KeyError(f"unknown named random stream {name!r}") from exc
         return int(sequence.generate_state(1, dtype=np.uint32)[0])
 
-    def manifest(self) -> dict[str, Any]:
+    def as_dict(self) -> dict[str, Any]:
         return {
             "algorithm": "NumPy Generator(PCG64) from named SeedSequence children",
             "master_seed": self.master_seed,
@@ -405,8 +390,6 @@ class SeedRegistry:
 
 
 class ResultStore:
-    """In-memory result rows that are flushed once, including on failure."""
-
     def __init__(self) -> None:
         self.rows: dict[str, list[dict[str, Any]]] = {
             name: [] for name in OUTPUT_FILES if name.endswith(".csv")
@@ -416,9 +399,7 @@ class ResultStore:
         if filename not in self.rows:
             raise KeyError(f"unregistered CSV artifact {filename}")
         normalized = dict(row)
-        # JSON forbids NaN and infinities.  Preserve any failed solver's
-        # top-level non-finite diagnostic explicitly as text so the raw run
-        # can still be serialized and audited instead of failing at flush.
+        # Encode non-finite solver diagnostics explicitly for valid JSON.
         for key, value in list(normalized.items()):
             if (
                 isinstance(value, (float, np.floating))
@@ -483,8 +464,6 @@ def _unit_vector(rng: np.random.Generator, size: int) -> np.ndarray:
 
 
 def _representative_coefficients() -> dict[str, np.ndarray]:
-    """Return Section-IV C/M/S inputs in the manuscript A-fast order."""
-
     return {
         "C": np.array([1.0, 1.0, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0]),
         "M": np.array([1.0, 0.0, 0.0, -1.0, 0.0, -1.0, -1.0, 0.0]),
@@ -499,8 +478,6 @@ def _analytic_fsp_support(
     xatol: float,
     maxiter: int,
 ) -> dict[str, Any]:
-    """Numerically maximize the public exact single-phase support objective."""
-
     if phase_grid < 64:
         raise ValueError("phase_grid is too small for analytic FSP support")
     phases = np.linspace(0.0, 2.0 * math.pi, phase_grid, endpoint=False)
@@ -553,8 +530,6 @@ def _analytic_fsp_support(
 def _best_successful_fsp_run(
     result: optim.FSPOptimizationResult,
 ) -> tuple[int | None, optim.FSPStartResult | None]:
-    """Select the largest finite value among converged FSP starts only."""
-
     successful = [
         (start_index, run)
         for start_index, run in enumerate(result.runs)
@@ -571,8 +546,6 @@ def _ulp_inward_scale(
     boundary: float,
     tolerance: float,
 ) -> tuple[float, float, int]:
-    """Move a computed boundary scale inward by ULPs only when necessary."""
-
     candidate = float(scale)
     value = float(value_function(candidate))
     steps = 0
@@ -595,8 +568,6 @@ def _one_degenerate_reduced_budget(
     first_angle: float,
     second_angle: float,
 ) -> float:
-    """Recompute the one-degenerate two-body budget exactly as construction does."""
-
     surviving = np.asarray(surviving_slice, dtype=float)
     if surviving.shape != (2, 2):
         raise ValueError("surviving_slice must have shape (2,2)")
@@ -613,8 +584,6 @@ def _rho_red_budget_from_gamma(
     gamma: np.ndarray,
     angles: Sequence[float],
 ) -> float:
-    """Recompute ``R`` through the exact whitening path used by construction."""
-
     w = core.w_from_gamma(np.asarray(gamma, dtype=float), angles)
     return core.coherence_budget_from_w(w)
 
@@ -652,8 +621,6 @@ def _radial_solver_failures(
     t_analytic: float,
     tolerances: Mapping[str, Any],
 ) -> tuple[list[str], float, float]:
-    """Validate one SDP result using independently recomputed diagnostics."""
-
     failures: list[str] = []
     if result.status not in {"optimal", "optimal_inaccurate"}:
         failures.append(f"solver_status={result.status}")
@@ -691,11 +658,6 @@ def _radial_solver_failures(
         if value is None or not math.isfinite(float(value)) or float(value) > limit:
             failures.append(f"solver {field}={value} exceeds {limit:.3e}")
     return failures, radial_abs_error, radial_rel_error
-
-
-# Experiment functions are defined below.  Each catches per-case failures and
-# appends them to the relevant CSV; only the internal consistency gate raises
-# immediately.
 
 
 def _run_all_experiments(
@@ -934,7 +896,6 @@ def _run_radial_experiment(
                     _case_failure({**base, "solver": solver_name}, exc),
                 )
 
-        # Constructive interior state at the declared analytic interior point.
         interior_base = {
             **base,
             "case_id": f"{case_id}_interior",
@@ -971,9 +932,6 @@ def _run_radial_experiment(
                 "reconstruction_results.csv", _case_failure(interior_base, exc)
             )
 
-        # The exact boundary scale is retained for the SDP comparison.  The
-        # constructive state alone may move inward by one or more ULPs, with
-        # the actual budget and adjustment recorded explicitly.
         boundary_base = {
             **base,
             "case_id": f"{case_id}_boundary",
@@ -2789,14 +2747,6 @@ def _summary_tex(
     store: ResultStore,
     config: Mapping[str, Any],
 ) -> str:
-    """Generate strict numerical macros without qualitative manuscript prose.
-
-    Every reported statistic is recomputed from ``store.rows``.  A selected
-    row that lacks a required field, contains a non-finite value, or has an
-    unexpected type aborts generation; no manuscript macro receives a silent
-    numerical default.
-    """
-
     Predicate = Callable[[Mapping[str, Any]], bool]
 
     def selected_rows(
@@ -3272,7 +3222,6 @@ def _summary_tex(
         "NumericalRadialSecondaryMaxAbsError",
         required_statistic(radial_file, "radial_abs_error", "maximum", is_secondary),
     )
-    # Backward-compatible aliases retained for existing manuscript includes.
     put_number(
         "NumericalRadialMaxAbsError",
         primary_radial_statistics["NumericalRadialPrimaryMaxAbsError"],
@@ -3617,21 +3566,6 @@ def _summary_tex(
     return "\n".join(lines) + "\n"
 
 
-def _source_files() -> dict[str, Path]:
-    candidates = {
-        "driver": Path(__file__).resolve(),
-        "config": CONFIG_PATH,
-        "core": SRC_DIR / "fixed_measurement_numerics" / "numerics_core.py",
-        "optim": SRC_DIR / "fixed_measurement_numerics" / "numerics_optim.py",
-        "io": SRC_DIR / "fixed_measurement_numerics" / "numerics_io.py",
-        "protocol": REPO_ROOT / "docs" / "numerical_protocol.md",
-    }
-    missing = [label for label, path in candidates.items() if not path.is_file()]
-    if missing:
-        raise FileNotFoundError(f"missing numerical provenance sources: {missing}")
-    return candidates
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("pilot", "production"), required=True)
@@ -3658,39 +3592,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         mode=args.mode,
         seed=int(config["master_seed"]),
         config=config,
-        source_files=_source_files(),
         command=[
             Path(sys.executable).name,
             Path(__file__).resolve().relative_to(REPO_ROOT).as_posix(),
             *(argv or sys.argv[1:]),
         ],
-        cwd=REPO_ROOT,
         run_id=args.run_id,
     )
     store = ResultStore()
     finalized = False
     try:
-        context.write_json("seed_streams.json", seeds.manifest())
+        context.write_json("seed_streams.json", seeds.as_dict())
         experiment_metadata = _run_all_experiments(config, args.mode, seeds, store)
         store.flush(context)
         result_summary = _summarize_rows(store)
         acceptance = _acceptance(config, args.mode, store, result_summary)
-        with context.path("start_manifest.json").open(
+        with context.path("run_info.json").open(
             "r", encoding="utf-8-sig"
         ) as handle:
-            start_manifest = json.load(handle)
+            run_info = json.load(handle)
         summary = {
             "schema_version": 1,
             "run_id": context.run_id,
             "mode": args.mode,
             "master_seed": int(config["master_seed"]),
-            "config_hash_sha256": context.config_hash,
             "config": config,
             "command": context.command,
-            "timestamps": start_manifest["timestamps"],
-            "environment": start_manifest["environment"],
-            "git": start_manifest["git"],
-            "source_hashes": context.source_hashes,
+            "timestamps": run_info["timestamps"],
+            "environment": run_info["environment"],
             "experiment_metadata": experiment_metadata,
             "results": result_summary,
             "acceptance": acceptance,
@@ -3727,9 +3656,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"status={final_status}")
         return 0 if acceptance["passed"] else 2
     except BaseException as exc:
-        # Preserve every completed case even if a later experiment or output
-        # step fails.  Existing artifacts are immutable, so each write is
-        # attempted only when the target is still absent.
         try:
             for filename, rows in store.rows.items():
                 if context.path(filename).exists():

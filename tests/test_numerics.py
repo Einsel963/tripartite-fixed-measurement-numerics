@@ -1,4 +1,4 @@
-"""Focused deterministic and smoke tests for the imported numerical workflow."""
+"""Tests for the numerical workflow."""
 
 from pathlib import Path
 import sys
@@ -23,7 +23,7 @@ class NumericalWorkflowTests(unittest.TestCase):
     def test_optimizer_known_limits_and_radial_solvers(self) -> None:
         numerics_optim._smoke_test()
 
-    def test_immutable_io_and_promotion(self) -> None:
+    def test_result_io_and_promotion(self) -> None:
         numerics_io._self_test()
 
 

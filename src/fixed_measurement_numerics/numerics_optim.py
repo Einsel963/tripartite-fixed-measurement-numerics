@@ -1,15 +1,7 @@
-"""Independent numerical optimizers for the fixed-measurement paper.
+"""Independent SDP, spectral, and product-state checks.
 
-This module deliberately works with the physical Hilbert-space ordering
-``A tensor B tensor C``.  A rank-three correlation or coefficient tensor has
-axes ``(x, y, z)``.  If an eight-component vector is supplied instead, it is
-interpreted in the manuscript's *A-fast* order
-
-``(111), (211), (121), (221), (112), (212), (122), (222)``.
-
-The functions here do not use the analytic Klein-sector support formulas.
-They are intended to provide independent SDP, spectral, and product-state
-cross-checks.  No function writes files.
+Operators use ``A tensor B tensor C`` and flattened coefficient vectors use
+Alice-fast order ``(111),(211),(121),(221),(112),(212),(122),(222)``.
 """
 
 from __future__ import annotations
@@ -70,8 +62,6 @@ DEFAULT_SDP_OPTIONS: dict[str, dict[str, Any]] = {
 
 @dataclass(frozen=True)
 class RadialSDPResult:
-    """Solver output plus independently recomputed primal diagnostics."""
-
     solver: str
     solver_options: dict[str, Any]
     status: str
@@ -96,8 +86,6 @@ class RadialSDPResult:
 
 @dataclass(frozen=True)
 class BSPCutResult:
-    """Best observed product-state value for one bipartition."""
-
     cut: str
     separated_party: int
     remaining_parties: tuple[int, int]
@@ -115,8 +103,6 @@ class BSPCutResult:
 
 @dataclass(frozen=True)
 class BSPOptimizationResult:
-    """Maximum of the three independently optimized bipartitions."""
-
     value: float
     winning_cut: str
     grid_size: int
@@ -125,8 +111,6 @@ class BSPOptimizationResult:
 
 @dataclass(frozen=True)
 class FSPStartResult:
-    """One L-BFGS-B run in the three local phase variables."""
-
     start_phases: Array
     phases: Array
     value: float
@@ -140,8 +124,6 @@ class FSPStartResult:
 
 @dataclass(frozen=True)
 class FSPOptimizationResult:
-    """Best observed value across all fully separable multistarts."""
-
     value: float
     phases: Array
     starts: int
@@ -158,14 +140,6 @@ def as_tensor_222(
     name: str = "tensor",
     imaginary_tolerance: float = 1.0e-12,
 ) -> Array:
-    """Return a real ``(2, 2, 2)`` tensor using explicit A-fast semantics.
-
-    A one-dimensional input must have length eight and is reshaped with
-    Fortran ordering, so Alice's index changes fastest.  This explicit choice
-    prevents NumPy's default C-order flattening from silently changing the
-    manuscript convention.
-    """
-
     array = np.asarray(values)
     if array.shape == (8,):
         array = np.reshape(array, (2, 2, 2), order="F")
@@ -190,14 +164,10 @@ def as_tensor_222(
 
 
 def tensor_to_a_fast_vector(values: Array | Sequence[float], *, name: str = "tensor") -> Array:
-    """Flatten a real ``(2, 2, 2)`` tensor in the manuscript A-fast order."""
-
     return np.reshape(as_tensor_222(values, name=name), 8, order="F").copy()
 
 
 def measurements_from_angles(angles: Sequence[float]) -> Measurements:
-    """Construct the adapted-frame pairs ``(X, cos(alpha) X + sin(alpha) Y)``."""
-
     angle_array = np.asarray(angles, dtype=float)
     if angle_array.shape != (3,) or not np.all(np.isfinite(angle_array)):
         raise ValueError("angles must be a finite three-component sequence.")
@@ -235,8 +205,6 @@ def validate_measurements(
     *,
     tolerance: float = 1.0e-9,
 ) -> Measurements:
-    """Validate three pairs of traceless dichotomic qubit observables."""
-
     if len(measurements) != 3:
         raise ValueError("measurements must contain exactly three local pairs.")
     validated: list[MeasurementPair] = []
@@ -273,8 +241,6 @@ def correlator_operators(
     angles: Sequence[float] | None = None,
     measurements: Sequence[Sequence[Array]] | None = None,
 ) -> Array:
-    """Return ``O[x,y,z] = A_x tensor B_y tensor C_z`` as an array."""
-
     if (angles is None) == (measurements is None):
         raise ValueError("provide exactly one of angles or measurements.")
     local = validate_measurements(
@@ -297,12 +263,6 @@ def bell_operator(
     *,
     measurements: Sequence[Sequence[Array]] | None = None,
 ) -> Array:
-    """Build ``sum_xyz lambda_xyz A_x tensor B_y tensor C_z``.
-
-    ``coefficients`` may be a ``(2,2,2)`` array or an explicit A-fast vector.
-    Exactly one of ``angles`` and ``measurements`` must be supplied.
-    """
-
     coeffs = as_tensor_222(coefficients, name="coefficients")
     operators = correlator_operators(angles=angles, measurements=measurements)
     operator = np.einsum("xyz,xyzab->ab", coeffs, operators, optimize=True)
@@ -310,8 +270,6 @@ def bell_operator(
 
 
 def largest_eigenpair(operator: Array, *, tolerance: float = 1.0e-10) -> tuple[float, Array]:
-    """Return the largest eigenvalue and a normalized eigenvector."""
-
     hermitian, _ = _validated_hermitian(
         operator, dimension=np.asarray(operator).shape[0], name="operator", tolerance=tolerance
     )
@@ -320,8 +278,6 @@ def largest_eigenpair(operator: Array, *, tolerance: float = 1.0e-10) -> tuple[f
 
 
 def quantum_support(operator: Array, *, tolerance: float = 1.0e-10) -> float:
-    """Return the fixed-operator quantum support, its maximum eigenvalue."""
-
     value, _ = largest_eigenpair(operator, tolerance=tolerance)
     return value
 
@@ -388,17 +344,6 @@ def solve_radial_sdp(
     unit_tolerance: float = 1.0e-10,
     verbose: bool = False,
 ) -> RadialSDPResult:
-    """Solve the 8-by-8 Hermitian radial SDP and independently audit it.
-
-    The optimization is
-
-    ``max t`` subject to ``rho >= 0``, ``Tr(rho)=1``, and
-    ``Tr(rho O_xyz)=t direction_xyz`` for all eight correlators.
-
-    CVXPY is used only for the solve.  Every returned residual is recomputed
-    from the numerical ``rho`` and ``t`` with NumPy.
-    """
-
     direction_tensor = as_tensor_222(direction, name="direction")
     direction_vector = tensor_to_a_fast_vector(direction_tensor, name="direction")
     direction_norm = float(np.linalg.norm(direction_vector))
@@ -527,8 +472,6 @@ def solve_radial_sdp_crosscheck(
     require_unit_direction: bool = True,
     unit_tolerance: float = 1.0e-10,
 ) -> dict[str, RadialSDPResult]:
-    """Run the same radial SDP with CLARABEL and the SCS cross-check."""
-
     common = {
         "angles": angles,
         "measurements": measurements,
@@ -552,8 +495,6 @@ def solve_radial_sdp_crosscheck(
 
 
 def observable_bloch_vector(observable: Array, *, tolerance: float = 1.0e-10) -> Array:
-    """Extract the real Bloch vector of a traceless Hermitian qubit operator."""
-
     matrix, _ = _validated_hermitian(
         observable, dimension=2, name="observable", tolerance=tolerance
     )
@@ -571,8 +512,6 @@ def observable_bloch_vector(observable: Array, *, tolerance: float = 1.0e-10) ->
 def measurement_plane_basis(
     pair: Sequence[Array], *, degeneracy_tolerance: float = 1.0e-10
 ) -> tuple[Array, Array]:
-    """Return an oriented orthonormal Bloch basis for a measurement plane."""
-
     if len(pair) != 2:
         raise ValueError("a local measurement pair must contain two observables.")
     first = observable_bloch_vector(pair[0])
@@ -586,8 +525,6 @@ def measurement_plane_basis(
 
 
 def planar_qubit_state(phase: float, basis: tuple[Array, Array]) -> Array:
-    """Return the pure qubit density matrix at one in-plane Bloch phase."""
-
     first, second = basis
     vector = math.cos(float(phase)) * first + math.sin(float(phase)) * second
     state = 0.5 * IDENTITY_2.copy()
@@ -597,8 +534,6 @@ def planar_qubit_state(phase: float, basis: tuple[Array, Array]) -> Array:
 
 
 def planar_qubit_state_derivative(phase: float, basis: tuple[Array, Array]) -> Array:
-    """Derivative of :func:`planar_qubit_state` with respect to its phase."""
-
     first, second = basis
     vector = -math.sin(float(phase)) * first + math.cos(float(phase)) * second
     derivative = np.zeros((2, 2), dtype=complex)
@@ -608,8 +543,6 @@ def planar_qubit_state_derivative(phase: float, basis: tuple[Array, Array]) -> A
 
 
 def permute_operator_parties(operator: Array, party_order: Sequence[int]) -> Array:
-    """Permute row and column subsystems of an A-tensor-B-tensor-C operator."""
-
     hermitian, _ = _validated_hermitian(operator, dimension=8, name="operator")
     order = tuple(int(index) for index in party_order)
     if sorted(order) != [0, 1, 2]:
@@ -624,8 +557,6 @@ def effective_two_qubit_operator(
     single_qubit_state: Array,
     separated_party: int,
 ) -> tuple[Array, tuple[int, int]]:
-    """Contract a fixed single-qubit state out of a tripartite operator."""
-
     if separated_party not in (0, 1, 2):
         raise ValueError("separated_party must be 0 (A), 1 (B), or 2 (C).")
     state, _ = _validated_hermitian(
@@ -640,8 +571,6 @@ def effective_two_qubit_operator(
 
 
 def _effective_operator_from_blocks(blocks: Array, single_qubit_state: Array) -> Array:
-    """Contract pre-permuted ``(2,4,2,4)`` operator blocks."""
-
     effective = np.einsum(
         "ij,jmin->mn", single_qubit_state, blocks, optimize=True
     )
@@ -673,15 +602,6 @@ def optimize_bsp_product_states(
     refinement_xatol: float = 1.0e-12,
     refinement_maxiter: int = 500,
 ) -> BSPOptimizationResult:
-    """Independently maximize over pure states product across each cut.
-
-    The separated qubit is parameterized by one Bloch phase in its local
-    measurement plane.  This restriction is lossless here because the Bell
-    operator contains only observables in that plane.  At fixed phase the
-    remaining two-qubit state is optimized exactly by the largest eigenvalue
-    of its effective Bell operator.
-    """
-
     bell, _ = _validated_hermitian(operator, dimension=8, name="operator")
     local = validate_measurements(measurements)
     if int(grid_size) != grid_size or grid_size < 8:
@@ -773,8 +693,6 @@ def product_state_expectation(
     phases: Sequence[float],
     plane_bases: Sequence[tuple[Array, Array]],
 ) -> float:
-    """Evaluate a three-qubit in-plane pure product state."""
-
     bell, _ = _validated_hermitian(operator, dimension=8, name="operator")
     phase_array = np.asarray(phases, dtype=float)
     if phase_array.shape != (3,) or not np.all(np.isfinite(phase_array)):
@@ -826,13 +744,6 @@ def optimize_fsp_product_states(
     maxiter: int = 2_000,
     maxls: int = 40,
 ) -> FSPOptimizationResult:
-    """Independently maximize over three local in-plane pure-state phases.
-
-    Each start uses bounded L-BFGS-B with an analytic gradient.  This is a
-    multistart nonconvex lower-bound computation, not a rigorous upper bound.
-    All start results, including failures, are returned to the caller.
-    """
-
     bell, _ = _validated_hermitian(operator, dimension=8, name="operator")
     local = validate_measurements(measurements)
     if int(starts) != starts or starts < 1:
@@ -908,8 +819,6 @@ def optimize_fsp_product_states(
 
 
 def _smoke_test() -> None:
-    """Run small in-memory checks; this function never writes output files."""
-
     import json
 
     angles = (math.pi / 2.0,) * 3

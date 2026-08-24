@@ -1,30 +1,8 @@
-"""Deterministic numerical core for the fixed-measurement manuscript.
+"""Analytic maps and constructive states used by the numerical checks.
 
-This module implements the conventions and constructive formulae in the
-*current LaTeX sources*.  In particular:
-
-* physical operators use the Hilbert-space order ``A (x) B (x) C``;
-* correlation vectors use Alice-fastest order
-  ``(111, 211, 121, 221, 112, 212, 122, 222)``;
-* coordinate Kronecker products therefore use the order ``C (x) B (x) A``;
-* Klein sectors use the order ``(++), (+-), (-+), (--)``.
-
-Source locations include Sections II--V and Appendices A, E, F, G, and H of
-``main.tex``.  Functions in this file are *implementation and constructive
-identity checks*.  They do not constitute independent proofs of the analytic
-results.  Independent SDP and nonconvex-optimization cross-checks belong in a
-separate driver and are intentionally absent here.
-
-Two constructions are made explicit here although the manuscript states them
-only existentially or schematically:
-
-1. ``construct_sigma_ab`` is the two-sector two-qubit completion derived from
-   the manuscript's current definition of ``Z_epsilon``.
-2. ``construct_bsp_decomposition`` turns Appendix F's convex-hull proof into a
-   deterministic finite Caratheodory decomposition.
-
-Both derived constructions are tested directly against density-matrix Pauli
-expectation values by ``run_internal_tests``.
+Physical operators use ``A tensor B tensor C``. Correlation vectors are
+Alice-fast, coordinate Kronecker products use ``C tensor B tensor A``, and the
+Klein-sector order is ``(++),(+-),(-+),(--)``.
 """
 
 from __future__ import annotations
@@ -116,13 +94,6 @@ def _validate_sign(sign: int, name: str = "sign") -> int:
 
 
 def vectorize_afast(tensor: ArrayLike) -> RealArray:
-    """Vectorize a real ``(A,B,C)`` tensor with Alice's index fastest.
-
-    This is Fortran-order flattening of an array whose axes are ``(A,B,C)``.
-    It implements Eqs. (gamma-vector) and (w-vector), not Hilbert-space basis
-    ordering.
-    """
-
     array = np.asarray(tensor, dtype=np.float64)
     if array.shape != (2, 2, 2):
         raise ValueError(f"tensor must have shape (2, 2, 2), got {array.shape}.")
@@ -130,15 +101,11 @@ def vectorize_afast(tensor: ArrayLike) -> RealArray:
 
 
 def unvectorize_afast(vector: ArrayLike) -> RealArray:
-    """Inverse of :func:`vectorize_afast`, returning axes ``(A,B,C)``."""
-
     values = _as_real_vector(vector, 8, "vector")
     return np.asarray(values.reshape((2, 2, 2), order="F"), dtype=np.float64)
 
 
 def vectorize_slice_afast(matrix: ArrayLike) -> RealArray:
-    """Return ``(w11,w21,w12,w22)`` for a matrix with row ``a``, column ``b``."""
-
     array = np.asarray(matrix, dtype=np.float64)
     if array.shape != (2, 2):
         raise ValueError(f"matrix must have shape (2, 2), got {array.shape}.")
@@ -146,27 +113,17 @@ def vectorize_slice_afast(matrix: ArrayLike) -> RealArray:
 
 
 def unvectorize_slice_afast(vector: ArrayLike) -> RealArray:
-    """Inverse of :func:`vectorize_slice_afast`."""
-
     values = _as_real_vector(vector, 4, "slice vector")
     return np.asarray(values.reshape((2, 2), order="F"), dtype=np.float64)
 
 
 def local_L(alpha: float) -> RealArray:
-    """Return the local experimental-from-orthogonal coordinate matrix."""
-
     return np.array(
         [[1.0, 0.0], [np.cos(alpha), np.sin(alpha)]], dtype=np.float64
     )
 
 
 def local_K(alpha: float, singular_tolerance: float = 1.0e-14) -> RealArray:
-    """Return ``L(alpha)^(-1)`` in the nondegenerate regime.
-
-    Degenerate measurements must use the reduced-coordinate helpers below;
-    inverse whitening at ``alpha=0`` or ``pi`` is deliberately rejected.
-    """
-
     sine = float(np.sin(alpha))
     if abs(sine) <= singular_tolerance:
         raise ValueError(
@@ -178,8 +135,6 @@ def local_K(alpha: float, singular_tolerance: float = 1.0e-14) -> RealArray:
 
 
 def lambda_matrix(angles: Sequence[float]) -> RealArray:
-    """Return ``L_C (x) L_B (x) L_A`` for angles ordered ``(A,B,C)``."""
-
     if len(angles) != 3:
         raise ValueError("angles must contain (alpha_A, alpha_B, alpha_C).")
     l_a, l_b, l_c = (local_L(float(angle)) for angle in angles)
@@ -189,8 +144,6 @@ def lambda_matrix(angles: Sequence[float]) -> RealArray:
 def k_matrix(
     angles: Sequence[float], singular_tolerance: float = 1.0e-14
 ) -> RealArray:
-    """Return ``K_C (x) K_B (x) K_A`` for nondegenerate angles."""
-
     if len(angles) != 3:
         raise ValueError("angles must contain (alpha_A, alpha_B, alpha_C).")
     k_a, k_b, k_c = (
@@ -200,14 +153,6 @@ def k_matrix(
 
 
 def coordinate_condition_numbers(angles: Sequence[float]) -> dict[str, float]:
-    """Return local and global 2-norm condition numbers of ``Lambda``.
-
-    This helper is for the Appendix-I near-singular conditioning study.  It
-    evaluates the forward matrices ``L`` and therefore also works at a
-    degenerate endpoint, where NumPy reports an infinite condition number.
-    No inverse whitening is attempted here.
-    """
-
     if len(angles) != 3:
         raise ValueError("angles must contain (alpha_A, alpha_B, alpha_C).")
     local = [float(np.linalg.cond(local_L(float(angle)))) for angle in angles]
@@ -221,8 +166,6 @@ def coordinate_condition_numbers(angles: Sequence[float]) -> dict[str, float]:
 
 
 def gamma_from_w(w: ArrayLike, angles: Sequence[float]) -> RealArray:
-    """Transform orthogonal correlations ``w`` to experimental ``gamma``."""
-
     return lambda_matrix(angles) @ _as_real_vector(w, 8, "w")
 
 
@@ -231,16 +174,12 @@ def w_from_gamma(
     angles: Sequence[float],
     singular_tolerance: float = 1.0e-14,
 ) -> RealArray:
-    """Whiten experimental correlations in the nondegenerate regime."""
-
     return k_matrix(angles, singular_tolerance) @ _as_real_vector(
         gamma, 8, "gamma"
     )
 
 
 def local_measurement_pair(alpha: float) -> tuple[ComplexArray, ComplexArray]:
-    """Return ``(X, cos(alpha) X + sin(alpha) Y)`` in the standard frame."""
-
     second = np.cos(alpha) * X + np.sin(alpha) * Y
     return X.copy(), np.asarray(second, dtype=np.complex128)
 
@@ -249,13 +188,6 @@ def measurement_setting(
     angles: Sequence[float | None],
     degenerate_signs: Sequence[int | None] | None = None,
 ) -> tuple[tuple[ComplexArray, ComplexArray], ...]:
-    """Build three physical measurement pairs in party order ``(A,B,C)``.
-
-    A non-``None`` degenerate sign replaces the corresponding pair by
-    ``(X, sign*X)``.  Its angle is ignored and may be ``None``.  This direct
-    operator construction is the correct endpoint treatment in Section V.
-    """
-
     if len(angles) != 3:
         raise ValueError("angles must contain three entries in (A,B,C) order.")
     if degenerate_signs is None:
@@ -277,8 +209,6 @@ def measurement_setting(
 def full_correlation_operators(
     measurements: Sequence[Sequence[ArrayLike]],
 ) -> ComplexArray:
-    """Return operators with shape ``(2,2,2,8,8)`` in physical ``A,B,C`` order."""
-
     if len(measurements) != 3 or any(len(pair) != 2 for pair in measurements):
         raise ValueError("measurements must be three pairs of two operators.")
     ops = np.empty((2, 2, 2, 8, 8), dtype=np.complex128)
@@ -293,8 +223,6 @@ def full_correlation_operators(
 
 
 def orthogonal_correlation_operators() -> ComplexArray:
-    """Return the eight ``X/Y`` full-correlation operators."""
-
     return full_correlation_operators(
         (TRANSVERSE_PAULIS, TRANSVERSE_PAULIS, TRANSVERSE_PAULIS)
     )
@@ -305,8 +233,6 @@ def correlations_from_state(
     measurements: Sequence[Sequence[ArrayLike]],
     imaginary_tolerance: float = 1.0e-10,
 ) -> RealArray:
-    """Compute an Alice-fastest full-correlation vector from a density matrix."""
-
     state = _as_density(rho, 8)
     ops = full_correlation_operators(measurements)
     tensor = np.empty((2, 2, 2), dtype=np.float64)
@@ -321,8 +247,6 @@ def correlations_from_state(
 
 
 def orthogonal_correlations_from_state(rho: ArrayLike) -> RealArray:
-    """Compute the eight orthogonal ``w`` correlations directly from ``rho``."""
-
     return correlations_from_state(
         rho, (TRANSVERSE_PAULIS, TRANSVERSE_PAULIS, TRANSVERSE_PAULIS)
     )
@@ -331,13 +255,6 @@ def orthogonal_correlations_from_state(rho: ArrayLike) -> RealArray:
 def bell_operator(
     coefficients: ArrayLike, measurements: Sequence[Sequence[ArrayLike]]
 ) -> ComplexArray:
-    """Build ``sum lambda_xyz A_x (x) B_y (x) C_z``.
-
-    ``coefficients`` must use the same Alice-fastest vector order as gamma.
-    The LaTeX source leaves this vector ordering implicit in the pairing
-    ``lambda^T gamma``; this function makes the inferred convention explicit.
-    """
-
     lambdas = unvectorize_afast(_as_real_vector(coefficients, 8, "coefficients"))
     ops = full_correlation_operators(measurements)
     result = np.zeros((8, 8), dtype=np.complex128)
@@ -349,36 +266,22 @@ def bell_operator(
 def bell_sector_responses(
     coefficients: ArrayLike, angles: Sequence[float]
 ) -> ComplexArray:
-    """Return the four analytic Bell-sector responses ``beta``.
-
-    This implements ``tilde(lambda)=Lambda^T lambda`` followed by the ordinary
-    transpose pairing with the sector vectors.  It is an analytic helper; a
-    direct Bell-operator eigensolve remains the independent quantum-support
-    cross-check.
-    """
-
     lambdas = _as_real_vector(coefficients, 8, "coefficients")
     transformed = lambda_matrix(angles).T @ lambdas
     return np.asarray(A_SECTORS @ transformed, dtype=np.complex128)
 
 
 def quantum_support_from_beta(beta: ArrayLike) -> float:
-    """Return the analytic fixed-measurement quantum support ``max |beta|``."""
-
     values = _as_complex_vector(beta, 4, "beta")
     return float(np.max(np.abs(values)))
 
 
 def bsp_support_from_beta(beta: ArrayLike) -> float:
-    """Return the analytic BSP support ``(M1+M2)/2``."""
-
     values = np.sort(np.abs(_as_complex_vector(beta, 4, "beta")))[::-1]
     return float(0.5 * (values[0] + values[1]))
 
 
 def fixed_partition_supports_from_beta(beta: ArrayLike) -> dict[str, float]:
-    """Return the three analytic fixed-bipartition support values."""
-
     values = np.abs(_as_complex_vector(beta, 4, "beta"))
     return {
         "AB|C": float(0.5 * max(values[0] + values[1], values[2] + values[3])),
@@ -390,13 +293,6 @@ def fixed_partition_supports_from_beta(beta: ArrayLike) -> dict[str, float]:
 def fsp_support_two_phase_objective(
     beta: ArrayLike, phi_b: ArrayLike, phi_c: ArrayLike
 ) -> RealArray:
-    """Evaluate the exact FSP two-phase objective before maximization.
-
-    Broadcasting follows NumPy rules.  The returned value is
-    ``|sum beta* exp(i(eps phi_B+eta phi_C))|/4``.  Optimization is deliberately
-    left to the driver so its grid, starts, and tolerances are recorded.
-    """
-
     values = _as_complex_vector(beta, 4, "beta")
     b = np.asarray(phi_b, dtype=np.float64)
     c = np.asarray(phi_c, dtype=np.float64)
@@ -413,8 +309,6 @@ def fsp_support_two_phase_objective(
 def fsp_support_single_phase_objective(
     beta: ArrayLike, phi_c: ArrayLike
 ) -> RealArray:
-    """Evaluate ``(|A(phi_C)|+|B(phi_C)|)/4`` without maximizing it."""
-
     values = _as_complex_vector(beta, 4, "beta")
     c = np.asarray(phi_c, dtype=np.float64)
     a_value = np.conj(values[0]) * np.exp(1.0j * c) + np.conj(
@@ -427,8 +321,6 @@ def fsp_support_single_phase_objective(
 
 
 def sector_uv(epsilon: int, eta: int) -> tuple[RealArray, RealArray]:
-    """Return the manuscript's real and imaginary sector coefficient vectors."""
-
     eps = _validate_sign(epsilon, "epsilon")
     et = _validate_sign(eta, "eta")
     u = np.array(
@@ -443,8 +335,6 @@ def sector_uv(epsilon: int, eta: int) -> tuple[RealArray, RealArray]:
 
 
 def all_sector_uv() -> tuple[RealArray, RealArray]:
-    """Return arrays ``U,V`` of shape ``(4,8)`` in fixed sector order."""
-
     uv = [sector_uv(epsilon, eta) for epsilon, eta in SECTOR_SIGNS]
     return np.stack([pair[0] for pair in uv]), np.stack([pair[1] for pair in uv])
 
@@ -457,16 +347,12 @@ A_SECTORS: ComplexArray = U_SECTORS + 1.0j * V_SECTORS
 
 
 def zeta_from_w(w: ArrayLike) -> ComplexArray:
-    """Map real orthogonal correlations to four complex sector amplitudes."""
-
     values = _as_real_vector(w, 8, "w")
     # Ordinary transpose pairing a^T w; do not replace with np.vdot.
     return np.asarray(A_SECTORS @ values, dtype=np.complex128)
 
 
 def w_from_zeta(zeta: ArrayLike) -> RealArray:
-    """Apply the explicit inverse sector transform."""
-
     values = _as_complex_vector(zeta, 4, "zeta")
     return np.asarray(
         0.25 * (U_SECTORS.T @ values.real + V_SECTORS.T @ values.imag),
@@ -477,8 +363,6 @@ def w_from_zeta(zeta: ArrayLike) -> RealArray:
 def pulled_back_forms(
     angles: Sequence[float], singular_tolerance: float = 1.0e-14
 ) -> RealArray:
-    """Return the four matrices ``F=K^T Q K`` with shape ``(4,8,8)``."""
-
     k = k_matrix(angles, singular_tolerance)
     return np.stack([k.T @ q @ k for q in Q_SECTORS])
 
@@ -486,12 +370,6 @@ def pulled_back_forms(
 def gamma_sector_coefficients(
     angles: Sequence[float], singular_tolerance: float = 1.0e-14
 ) -> ComplexArray:
-    """Return rows ``c^T`` such that ``zeta = c^T gamma``.
-
-    The returned shape is ``(4,8)``.  Pairing is an ordinary matrix product,
-    not a conjugating inner product.
-    """
-
     k = k_matrix(angles, singular_tolerance)
     return np.asarray(A_SECTORS @ k, dtype=np.complex128)
 
@@ -501,15 +379,11 @@ def zeta_from_gamma(
     angles: Sequence[float],
     singular_tolerance: float = 1.0e-14,
 ) -> ComplexArray:
-    """Compute sector amplitudes directly in experimental coordinates."""
-
     values = _as_real_vector(gamma, 8, "gamma")
     return gamma_sector_coefficients(angles, singular_tolerance) @ values
 
 
 def sector_radii_from_w(w: ArrayLike) -> RealArray:
-    """Return ``(|zeta_++|,...,|zeta_--|)`` from orthogonal data."""
-
     return np.asarray(np.abs(zeta_from_w(w)), dtype=np.float64)
 
 
@@ -518,8 +392,6 @@ def sector_radii_from_gamma(
     angles: Sequence[float],
     singular_tolerance: float = 1.0e-14,
 ) -> RealArray:
-    """Return sector radii from experimental data."""
-
     return np.asarray(
         np.abs(zeta_from_gamma(gamma, angles, singular_tolerance)),
         dtype=np.float64,
@@ -527,8 +399,6 @@ def sector_radii_from_gamma(
 
 
 def coherence_budget_from_w(w: ArrayLike) -> float:
-    """Return ``R=sum |zeta|`` in orthogonal coordinates."""
-
     return float(np.sum(sector_radii_from_w(w)))
 
 
@@ -537,8 +407,6 @@ def coherence_budget_from_gamma(
     angles: Sequence[float],
     singular_tolerance: float = 1.0e-14,
 ) -> float:
-    """Return ``R=sum sqrt(gamma^T F gamma)``."""
-
     return float(
         np.sum(sector_radii_from_gamma(gamma, angles, singular_tolerance))
     )
@@ -549,20 +417,12 @@ def quadratic_sector_values_from_gamma(
     angles: Sequence[float],
     singular_tolerance: float = 1.0e-14,
 ) -> RealArray:
-    """Return the four raw quadratic values ``gamma^T F gamma``.
-
-    No unconditional ``max(q,0)`` is applied.  Callers must diagnose any
-    negative value against their predeclared floating-point tolerance.
-    """
-
     values = _as_real_vector(gamma, 8, "gamma")
     forms = pulled_back_forms(angles, singular_tolerance)
     return np.asarray([values @ form @ values for form in forms])
 
 
 def sector_basis_indices(epsilon: int, eta: int) -> tuple[int, int]:
-    """Return computational-basis indices of ``(e0,e1)`` for one sector."""
-
     eps = _validate_sign(epsilon, "epsilon")
     et = _validate_sign(eta, "eta")
     b = 0 if eps == +1 else 1
@@ -573,8 +433,6 @@ def sector_basis_indices(epsilon: int, eta: int) -> tuple[int, int]:
 
 
 def zeta_from_density(rho: ArrayLike) -> ComplexArray:
-    """Read sector amplitudes as ``8 <e1|rho|e0>`` from an 8x8 state."""
-
     state = _as_density(rho, 8)
     values = []
     for epsilon, eta in SECTOR_SIGNS:
@@ -584,8 +442,6 @@ def zeta_from_density(rho: ArrayLike) -> ComplexArray:
 
 
 def density_residuals(rho: ArrayLike) -> dict[str, float]:
-    """Return Hermiticity, trace, and PSD residuals for a density candidate."""
-
     state = np.asarray(rho, dtype=np.complex128)
     if state.ndim != 2 or state.shape[0] != state.shape[1]:
         raise ValueError("rho must be a square matrix.")
@@ -601,8 +457,6 @@ def density_residuals(rho: ArrayLike) -> dict[str, float]:
 
 @dataclass
 class RhoRedConstruction:
-    """One symmetry-reduced constructive realization and its sector data."""
-
     rho: ComplexArray
     w: RealArray
     zeta: ComplexArray
@@ -620,14 +474,6 @@ def construct_rho_red_from_w(
     delta: ArrayLike | None = None,
     budget_tolerance: float = 1.0e-12,
 ) -> RhoRedConstruction:
-    """Construct the manuscript's ``rho_red`` for data with ``R <= 4``.
-
-    By default the available slack is distributed uniformly.  A positive
-    budget excess is never silently removed: even if it is below
-    ``budget_tolerance``, construction would be unable to preserve both trace
-    and the exact target coherences, so an informative error is raised.
-    """
-
     w_values = _as_real_vector(w, 8, "w")
     zeta = zeta_from_w(w_values)
     radii = np.asarray(np.abs(zeta), dtype=np.float64)
@@ -682,8 +528,6 @@ def construct_rho_red_from_gamma(
     delta: ArrayLike | None = None,
     budget_tolerance: float = 1.0e-12,
 ) -> RhoRedConstruction:
-    """Whiten ``gamma`` and call :func:`construct_rho_red_from_w`."""
-
     w = w_from_gamma(gamma, angles)
     return construct_rho_red_from_w(w, delta, budget_tolerance)
 
@@ -693,12 +537,6 @@ def rho_red_residuals(
     gamma_target: ArrayLike | None = None,
     angles: Sequence[float] | None = None,
 ) -> dict[str, float]:
-    """Independently recompute state and correlation residuals.
-
-    These residuals validate implementation of the constructive proof; they
-    are not an independent realizability test.
-    """
-
     result = density_residuals(construction.rho)
     direct_w = orthogonal_correlations_from_state(construction.rho)
     direct_zeta = zeta_from_density(construction.rho)
@@ -721,14 +559,10 @@ def rho_red_residuals(
 
 
 def equatorial_ket(phi: float) -> ComplexArray:
-    """Return ``(|0> + exp(i phi)|1>)/sqrt(2)``."""
-
     return np.array([1.0, np.exp(1.0j * phi)], dtype=np.complex128) / np.sqrt(2.0)
 
 
 def equatorial_product_ket(phases: Sequence[float]) -> ComplexArray:
-    """Return an equatorial product ket in physical party order ``A,B,C``."""
-
     if len(phases) != 3:
         raise ValueError("phases must contain (phi_A,phi_B,phi_C).")
     a, b, c = (equatorial_ket(float(phi)) for phi in phases)
@@ -736,8 +570,6 @@ def equatorial_product_ket(phases: Sequence[float]) -> ComplexArray:
 
 
 def equatorial_product_zeta(phases: Sequence[float]) -> ComplexArray:
-    """Return the analytic pure-FSP sector amplitudes for equatorial phases."""
-
     if len(phases) != 3:
         raise ValueError("phases must contain (phi_A,phi_B,phi_C).")
     phi_a, phi_b, phi_c = (float(value) for value in phases)
@@ -751,18 +583,14 @@ def equatorial_product_zeta(phases: Sequence[float]) -> ComplexArray:
 
 
 def random_qubit_ket(rng: np.random.Generator) -> ComplexArray:
-    """Draw a Haar qubit ket using normalized complex Gaussian amplitudes."""
-
     vector = rng.normal(size=2) + 1.0j * rng.normal(size=2)
     norm = float(np.linalg.norm(vector))
-    if norm == 0.0:  # Probability zero, retained as an explicit guard.
+    if norm == 0.0:
         raise RuntimeError("Random generator returned the zero qubit vector.")
     return np.asarray(vector / norm, dtype=np.complex128)
 
 
 def random_product_density(rng: np.random.Generator) -> ComplexArray:
-    """Draw one Haar-local pure product density matrix."""
-
     ket = np.kron(
         random_qubit_ket(rng),
         np.kron(random_qubit_ket(rng), random_qubit_ket(rng)),
@@ -773,8 +601,6 @@ def random_product_density(rng: np.random.Generator) -> ComplexArray:
 def haar_pure_density(
     rng: np.random.Generator, dimension: int = 8
 ) -> ComplexArray:
-    """Draw a Haar pure-state density matrix in a fixed finite dimension."""
-
     if dimension < 1:
         raise ValueError("dimension must be positive.")
     ket = rng.normal(size=dimension) + 1.0j * rng.normal(size=dimension)
@@ -788,13 +614,6 @@ def haar_pure_density(
 def ginibre_hilbert_schmidt_density(
     rng: np.random.Generator, dimension: int = 8
 ) -> ComplexArray:
-    """Draw ``GG^dagger/Tr(GG^dagger)`` from the Hilbert--Schmidt ensemble.
-
-    Here ``G`` is a square complex Ginibre matrix.  This is a particular
-    random-state measure and must not be described as uniform over all physical
-    states without naming the Hilbert--Schmidt ensemble.
-    """
-
     if dimension < 1:
         raise ValueError("dimension must be positive.")
     ginibre = rng.normal(size=(dimension, dimension)) + 1.0j * rng.normal(
@@ -807,12 +626,6 @@ def ginibre_hilbert_schmidt_density(
 def random_fsp_density(
     rng: np.random.Generator, components: int = 4
 ) -> tuple[ComplexArray, RealArray]:
-    """Draw a finite random mixture of Haar-local product states.
-
-    This helper is a sanity-check ensemble, not a uniform distribution on the
-    fully separable set.  It returns the density matrix and actual weights.
-    """
-
     if components < 1:
         raise ValueError("components must be positive.")
     weights = np.asarray(rng.dirichlet(np.ones(components)), dtype=np.float64)
@@ -841,17 +654,6 @@ def caratheodory_bsp_weights(
     residual_tolerance: float = 1.0e-11,
     weight_tolerance: float = 1.0e-12,
 ) -> RealArray:
-    """Deterministically decompose Appendix F's modulus polytope.
-
-    Vertices are ordered as zero, the four singletons, and the six pairs in
-    lexicographic order.  Affinely independent subsets of size at most five
-    are enumerated in deterministic order.  The first nonnegative feasible
-    representation is returned as eleven weights.
-
-    This is an algorithmic rendering of the analytic convex-hull construction,
-    not an independent BSP membership test.
-    """
-
     values = _as_real_vector(x, 4, "x")
     if np.min(values) < -weight_tolerance:
         raise ValueError("x has a materially negative component.")
@@ -894,8 +696,6 @@ def caratheodory_bsp_weights(
 
 @dataclass
 class BSPPairKet:
-    """One pure state saturating a selected pair of Klein sectors."""
-
     ket: ComplexArray
     partition: str
     sectors: tuple[int, int]
@@ -910,13 +710,6 @@ def bsp_pair_ket(
     phase_i: float,
     phase_j: float,
 ) -> BSPPairKet:
-    """Construct the pure BSP saturation state for any unordered sector pair.
-
-    The six row/column/diagonal pair constructions are the explicit finite
-    phase realizations underlying Appendix F.  The returned ket always uses
-    the physical computational-basis order ``A,B,C``.
-    """
-
     if sector_i == sector_j or sector_i not in range(4) or sector_j not in range(4):
         raise ValueError("sector_i and sector_j must be distinct indices 0,...,3.")
     phase_map = {int(sector_i): float(phase_i), int(sector_j): float(phase_j)}
@@ -925,7 +718,6 @@ def bsp_pair_ket(
     eps_j, eta_j = SECTOR_SIGNS[j]
 
     if eps_i == eps_j:
-        # AB|C row: eta=+ and eta=-.
         idx_plus = SECTOR_TO_INDEX[(eps_i, +1)]
         idx_minus = SECTOR_TO_INDEX[(eps_i, -1)]
         theta = 0.5 * (phase_map[idx_plus] + phase_map[idx_minus])
@@ -939,7 +731,6 @@ def bsp_pair_ket(
         partition = "AB|C"
         entangled_phase, separated_phase = theta, phi
     elif eta_i == eta_j:
-        # AC|B column: epsilon=+ and epsilon=-.
         idx_plus = SECTOR_TO_INDEX[(+1, eta_i)]
         idx_minus = SECTOR_TO_INDEX[(-1, eta_i)]
         theta = 0.5 * (phase_map[idx_plus] + phase_map[idx_minus])
@@ -953,7 +744,6 @@ def bsp_pair_ket(
         partition = "AC|B"
         entangled_phase, separated_phase = theta, phi
     elif eps_i == -eps_j and eta_i == -eta_j:
-        # A|BC diagonal. Choose the epsilon=+ sector as reference.
         reference = i if eps_i == +1 else j
         complement = j if reference == i else i
         eps_ref, eta_ref = SECTOR_SIGNS[reference]
@@ -968,7 +758,7 @@ def bsp_pair_ket(
         ket = np.einsum("a,bc->abc", chi_a, phi_bc).reshape(8)
         partition = "A|BC"
         entangled_phase, separated_phase = theta, phi
-    else:  # Exhaustive guard for future changes to sector conventions.
+    else:
         raise ValueError("The selected sectors do not form a manuscript pairing.")
 
     return BSPPairKet(
@@ -983,8 +773,6 @@ def bsp_pair_ket(
 
 @dataclass
 class BSPComponent:
-    """One explicitly biseparable component of a finite construction."""
-
     weight: float
     rho: ComplexArray
     partition: str
@@ -996,8 +784,6 @@ class BSPComponent:
 
 @dataclass
 class BSPDecomposition:
-    """Finite Appendix-F BSP construction for a target sector vector."""
-
     rho: ComplexArray
     target_zeta: ComplexArray
     x: RealArray
@@ -1011,16 +797,6 @@ def construct_bsp_decomposition(
     residual_tolerance: float = 1.0e-11,
     weight_tolerance: float = 1.0e-12,
 ) -> BSPDecomposition:
-    """Construct a finite BSP state realizing a target admissible ``zeta``.
-
-    Pair vertices use one pure partition-product state.  A singleton is
-    realized by two equal-weight states in the corresponding AB|C row whose
-    unused sector phases differ by pi and cancel.  The zero vertex uses I/8.
-
-    This is a sampled constructive sufficiency check, not an independent
-    optimization over all biseparable states.
-    """
-
     target = _as_complex_vector(zeta, 4, "zeta")
     x = np.asarray(np.abs(target) / 2.0, dtype=np.float64)
     vertex_weights = caratheodory_bsp_weights(
@@ -1067,7 +843,7 @@ def construct_bsp_decomposition(
             mixed += component.weight * component.rho
         elif len(support) == 1:
             i = support[0]
-            partner = i ^ 1  # Same AB|C row; toggles eta.
+            partner = i ^ 1
             for partner_phase in (0.0, np.pi):
                 pair = bsp_pair_ket(
                     i, partner, arguments[i], float(partner_phase)
@@ -1116,8 +892,6 @@ def construct_bsp_decomposition(
 
 
 def two_qubit_correlations(sigma: ArrayLike) -> RealArray:
-    """Return ``Omega[a,b]=Tr sigma (tau_a (x) tau_b)``."""
-
     state = _as_density(sigma, 4, "sigma")
     omega = np.empty((2, 2), dtype=np.float64)
     for a in range(2):
@@ -1132,8 +906,6 @@ def two_qubit_correlations(sigma: ArrayLike) -> RealArray:
 
 
 def bipartite_Z(omega: ArrayLike) -> ComplexArray:
-    """Return ``(Z_+,Z_-)`` for a real matrix with row ``a``, column ``b``."""
-
     matrix = np.asarray(omega, dtype=np.float64)
     if matrix.shape != (2, 2):
         raise ValueError(f"omega must have shape (2,2), got {matrix.shape}.")
@@ -1149,8 +921,6 @@ def bipartite_Z(omega: ArrayLike) -> ComplexArray:
 
 @dataclass
 class SigmaABConstruction:
-    """Explicit two-sector completion derived from the current ``Z_epsilon``."""
-
     sigma: ComplexArray
     omega: RealArray
     z_values: ComplexArray
@@ -1166,14 +936,6 @@ def construct_sigma_ab(
     delta: ArrayLike | None = None,
     budget_tolerance: float = 1.0e-12,
 ) -> SigmaABConstruction:
-    """Construct a two-qubit state for ``|Z_+|+|Z_-| <= 2``.
-
-    This explicit matrix is an exact derivation from the manuscript's current
-    ``Z_epsilon`` convention; the manuscript itself cites existence rather
-    than printing this completion.  Its numerical use must therefore retain
-    the direct correlation residuals returned here.
-    """
-
     matrix = np.asarray(omega, dtype=np.float64)
     if matrix.shape != (2, 2):
         raise ValueError(f"omega must have shape (2,2), got {matrix.shape}.")
@@ -1220,8 +982,6 @@ def construct_sigma_ab(
 
 
 def equatorial_ket_from_n(n: ArrayLike, norm_tolerance: float = 1.0e-12) -> ComplexArray:
-    """Return an equatorial ket with ``(<X>,<Y>)=(n1,n2)`` for unit ``n``."""
-
     vector = _as_real_vector(n, 2, "n")
     norm = float(np.linalg.norm(vector))
     if abs(norm - 1.0) > norm_tolerance:
@@ -1231,8 +991,6 @@ def equatorial_ket_from_n(n: ArrayLike, norm_tolerance: float = 1.0e-12) -> Comp
 
 
 def rank_one_w(n: ArrayLike, omega: ArrayLike) -> RealArray:
-    """Return ``w_abc=omega_ab n_c`` in Alice-fastest vector order."""
-
     vector = _as_real_vector(n, 2, "n")
     matrix = np.asarray(omega, dtype=np.float64)
     if matrix.shape != (2, 2):
@@ -1243,8 +1001,6 @@ def rank_one_w(n: ArrayLike, omega: ArrayLike) -> RealArray:
 
 @dataclass
 class RankOneConstruction:
-    """One explicit ``AB|C`` product realization of rank-one whitened data."""
-
     rho: ComplexArray
     n: RealArray
     omega: RealArray
@@ -1258,8 +1014,6 @@ def construct_rank_one_product_state(
     omega: ArrayLike,
     budget_tolerance: float = 1.0e-12,
 ) -> RankOneConstruction:
-    """Construct ``sigma_AB (x) |n><n|_C`` and verify rank-one identities."""
-
     vector = _as_real_vector(n, 2, "n")
     ket_n = equatorial_ket_from_n(vector)
     sigma = construct_sigma_ab(omega, budget_tolerance=budget_tolerance)
@@ -1304,8 +1058,6 @@ def construct_rank_one_product_state(
 
 
 def rank_one_radial_bound(omega_direction: ArrayLike) -> float:
-    """Return ``2/(|Z_+|+|Z_-|)`` for a nonzero two-body direction."""
-
     budget = float(np.sum(np.abs(bipartite_Z(omega_direction))))
     if budget == 0.0:
         raise ValueError("omega_direction must be nonzero.")
@@ -1316,14 +1068,6 @@ def random_rank_one_construction(
     rng: np.random.Generator,
     target_bipartite_budget: float = 1.5,
 ) -> RankOneConstruction:
-    """Generate one reproducible rank-one constructive test case.
-
-    ``target_bipartite_budget`` is the desired value of
-    ``|Z_+|+|Z_-|`` and must lie in ``[0,2]``.  This helper generates a
-    diagnostic sample; it does not define a uniform measure on the rank-one
-    data cone.
-    """
-
     target = float(target_bipartite_budget)
     if target < 0.0 or target > 2.0:
         raise ValueError("target_bipartite_budget must lie in [0,2].")
@@ -1340,10 +1084,7 @@ def random_rank_one_construction(
         omega *= target / raw_budget
         achieved = float(np.sum(np.abs(bipartite_Z(omega))))
         if achieved > target:
-            # A one-ulp inward adjustment prevents a theoretically boundary
-            # sample from becoming numerically infeasible.  The returned
-            # construction exposes its actual budget, which the run manifest
-            # must record; no failed sample is deleted or hidden.
+    # Move a boundary point inward when floating-point rounding makes it infeasible.
             inward_target = float(np.nextafter(target, 0.0))
             omega *= inward_target / achieved
     return construct_rank_one_product_state(n, omega)
@@ -1357,8 +1098,6 @@ def _validate_permutation(order: Sequence[int]) -> tuple[int, int, int]:
 
 
 def permute_correlation_tensor(tensor: ArrayLike, order: Sequence[int]) -> RealArray:
-    """Reorder party axes; ``order`` lists old parties in new axis order."""
-
     array = np.asarray(tensor, dtype=np.float64)
     if array.shape != (2, 2, 2):
         raise ValueError("tensor must have shape (2,2,2).")
@@ -1366,15 +1105,11 @@ def permute_correlation_tensor(tensor: ArrayLike, order: Sequence[int]) -> RealA
 
 
 def unpermute_correlation_tensor(tensor: ArrayLike, order: Sequence[int]) -> RealArray:
-    """Inverse of :func:`permute_correlation_tensor`."""
-
     permutation = _validate_permutation(order)
     return permute_correlation_tensor(tensor, np.argsort(permutation))
 
 
 def permute_density_to_order(rho: ArrayLike, order: Sequence[int]) -> ComplexArray:
-    """Reorder both ket and bra subsystem axes of an ``A,B,C`` density matrix."""
-
     state = _as_density(rho, 8)
     permutation = _validate_permutation(order)
     tensor = state.reshape((2, 2, 2, 2, 2, 2))
@@ -1383,16 +1118,12 @@ def permute_density_to_order(rho: ArrayLike, order: Sequence[int]) -> ComplexArr
 
 
 def unpermute_density_from_order(rho: ArrayLike, order: Sequence[int]) -> ComplexArray:
-    """Map a density in reordered subsystem coordinates back to ``A,B,C``."""
-
     permutation = _validate_permutation(order)
     inverse = tuple(int(value) for value in np.argsort(permutation))
     return permute_density_to_order(rho, inverse)
 
 
 def one_degenerate_order(party: int) -> tuple[int, int, int]:
-    """Return the deterministic order that moves ``party`` to canonical C."""
-
     p = int(party)
     if p not in range(3):
         raise ValueError("party must be 0 (A), 1 (B), or 2 (C).")
@@ -1402,13 +1133,6 @@ def one_degenerate_order(party: int) -> tuple[int, int, int]:
 def embed_one_degenerate(
     surviving_slice: ArrayLike, party: int, sign: int
 ) -> RealArray:
-    """Embed a 2x2 surviving slice for one degenerate measurement pair.
-
-    ``surviving_slice`` axes follow the two nondegenerate parties in the order
-    returned by :func:`one_degenerate_order`.  The returned tensor has original
-    axes ``(A,B,C)`` and obeys the source relation at the selected party.
-    """
-
     surviving = np.asarray(surviving_slice, dtype=np.float64)
     if surviving.shape != (2, 2):
         raise ValueError("surviving_slice must have shape (2,2).")
@@ -1422,8 +1146,6 @@ def embed_one_degenerate(
 def extract_one_degenerate(
     tensor: ArrayLike, party: int, sign: int
 ) -> tuple[RealArray, float]:
-    """Return the surviving slice and maximum raw consistency residual."""
-
     canonical = permute_correlation_tensor(tensor, one_degenerate_order(party))
     s = _validate_sign(sign)
     residual = float(np.max(np.abs(canonical[:, :, 1] - s * canonical[:, :, 0])))
@@ -1431,8 +1153,6 @@ def extract_one_degenerate(
 
 
 def two_degenerate_order(remaining_party: int) -> tuple[int, int, int]:
-    """Move the sole nondegenerate party to canonical A; sort the others."""
-
     remaining = int(remaining_party)
     if remaining not in range(3):
         raise ValueError("remaining_party must be 0, 1, or 2.")
@@ -1444,12 +1164,6 @@ def embed_two_degenerate(
     remaining_party: int,
     degenerate_signs: Sequence[int],
 ) -> RealArray:
-    """Embed the two-point Bloch-ellipse data for two degenerate parties.
-
-    ``degenerate_signs`` follows the last two parties in
-    :func:`two_degenerate_order`.
-    """
-
     values = _as_real_vector(g, 2, "g")
     if len(degenerate_signs) != 2:
         raise ValueError("degenerate_signs must contain two signs.")
@@ -1469,8 +1183,6 @@ def extract_two_degenerate(
     remaining_party: int,
     degenerate_signs: Sequence[int],
 ) -> tuple[RealArray, float]:
-    """Extract ``g`` and the maximum two-degenerate sign-pattern residual."""
-
     if len(degenerate_signs) != 2:
         raise ValueError("degenerate_signs must contain two signs.")
     s1, s2 = (_validate_sign(sign) for sign in degenerate_signs)
@@ -1487,8 +1199,6 @@ def extract_two_degenerate(
 
 
 def embed_three_degenerate(g: float, signs: Sequence[int]) -> RealArray:
-    """Embed the scalar pattern for three degenerate pairs."""
-
     if len(signs) != 3:
         raise ValueError("signs must contain (s_A,s_B,s_C).")
     s_a, s_b, s_c = (_validate_sign(sign) for sign in signs)
@@ -1505,8 +1215,6 @@ def embed_three_degenerate(g: float, signs: Sequence[int]) -> RealArray:
 def extract_three_degenerate(
     tensor: ArrayLike, signs: Sequence[int]
 ) -> tuple[float, float]:
-    """Extract scalar ``g`` and maximum three-degenerate pattern residual."""
-
     array = np.asarray(tensor, dtype=np.float64)
     if array.shape != (2, 2, 2):
         raise ValueError("tensor must have shape (2,2,2).")
@@ -1516,8 +1224,6 @@ def extract_three_degenerate(
 
 
 def bloch_ellipse_value(g: ArrayLike, alpha: float) -> float:
-    """Return the left side of the one-qubit ellipse inequality."""
-
     values = _as_real_vector(g, 2, "g")
     return float(
         values[0] ** 2
@@ -1531,13 +1237,6 @@ def one_degenerate_radial_bound(
     first_angle: float,
     second_angle: float,
 ) -> float:
-    """Return the analytic radial boundary for one degenerate pair.
-
-    ``surviving_direction`` is a 2x2 matrix whose first axis is the first
-    remaining party and whose second axis is the second remaining party.  Its
-    vectorization is Alice-fastest in this reduced canonical ordering.
-    """
-
     surviving = np.asarray(surviving_direction, dtype=np.float64)
     if surviving.shape != (2, 2):
         raise ValueError("surviving_direction must have shape (2,2).")
@@ -1549,8 +1248,6 @@ def one_degenerate_radial_bound(
 
 
 def two_degenerate_radial_bound(g_direction: ArrayLike, alpha: float) -> float:
-    """Return the Bloch-ellipse radial boundary for a nonzero direction."""
-
     quadratic = bloch_ellipse_value(g_direction, alpha)
     if quadratic <= 0.0:
         raise ValueError("g_direction must be nonzero in the ellipse metric.")
@@ -1561,8 +1258,6 @@ def two_degenerate_radial_bound(g_direction: ArrayLike, alpha: float) -> float:
 
 
 def three_degenerate_radial_bound(g_direction: float) -> float:
-    """Return the scalar interval radial boundary for a nonzero direction."""
-
     magnitude = abs(float(g_direction))
     if magnitude == 0.0:
         raise ValueError("g_direction must be nonzero.")
@@ -1571,8 +1266,6 @@ def three_degenerate_radial_bound(g_direction: float) -> float:
 
 @dataclass
 class DegenerateConstruction:
-    """A constructive state for one, two, or three degenerate pairs."""
-
     rho: ComplexArray
     gamma: RealArray
     measurements: tuple[tuple[ComplexArray, ComplexArray], ...]
@@ -1587,8 +1280,6 @@ def construct_one_degenerate_state(
     nondegenerate_angles: Mapping[int, float],
     budget_tolerance: float = 1.0e-12,
 ) -> DegenerateConstruction:
-    """Construct the effective two-party realization for one degenerate pair."""
-
     order = one_degenerate_order(party)
     first, second, degenerate = order
     try:
@@ -1643,8 +1334,6 @@ def construct_two_degenerate_state(
     degenerate_signs: Sequence[int],
     ellipse_tolerance: float = 1.0e-12,
 ) -> DegenerateConstruction:
-    """Construct the Bloch-state realization for two degenerate pairs."""
-
     values = _as_real_vector(g, 2, "g")
     sine = float(np.sin(alpha))
     if abs(sine) <= 1.0e-14:
@@ -1705,8 +1394,6 @@ def construct_three_degenerate_state(
     signs: Sequence[int],
     scalar_tolerance: float = 1.0e-12,
 ) -> DegenerateConstruction:
-    """Construct the scalar-interval realization for three degenerate pairs."""
-
     value = float(g)
     if abs(value) > 1.0 + scalar_tolerance:
         raise ValueError("g lies outside the interval [-1,1].")
@@ -1744,8 +1431,6 @@ def construct_three_degenerate_state(
 def permutation_roundtrip_residuals(
     tensor: ArrayLike, rho: ArrayLike, order: Sequence[int]
 ) -> dict[str, float]:
-    """Return tensor and density residuals after party permutation round trips."""
-
     original_tensor = np.asarray(tensor, dtype=np.float64)
     original_rho = _as_density(rho, 8)
     tensor_roundtrip = unpermute_correlation_tensor(
@@ -1772,18 +1457,6 @@ def _require_small(name: str, value: float, tolerance: float) -> None:
 def run_internal_tests(
     seed: int = 20260713, tolerance: float = 2.0e-11
 ) -> dict[str, float | int]:
-    """Run fast deterministic analytic/constructive smoke tests.
-
-    No SDP, optimizer, large random sample, file output, or formal experiment
-    is run.  Failures raise ``AssertionError``.  The returned maxima are useful
-    for a pilot manifest but are not manuscript numerical results.
-
-    ``tolerance`` is the positive finite absolute threshold used by every
-    internal residual check.  The default preserves the original smoke-test
-    behavior; the numerical driver passes its recorded transform tolerance
-    explicitly.
-    """
-
     if isinstance(tolerance, (bool, np.bool_)):
         raise ValueError("tolerance must be positive and finite.")
     tolerance = float(tolerance)
